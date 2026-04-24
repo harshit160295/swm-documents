@@ -1,0 +1,4 @@
+createdOn  DateTime @default(now()) @map("created_on")
+updatedOn  DateTime @updatedAt      @map("updated_on")
+createdBy  String?                  @map("created_by")
+updatedBy  String?                  @map("updated_by")

@@ -1,0 +1,357 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+  schemas  = ["ua", "logs","master", "public", "document", "plastic"]
+}
+
+//
+// ---------------------
+//   USER (Login User)
+// ---------------------
+//
+model User {
+  id          BigInt    @id @default(autoincrement())
+  keycloakUserId     String    @db.VarChar(100) @map("keycloak_user_id")
+  username    String @unique @db.VarChar(100) @map("username")
+  email       String    @unique @db.VarChar(255) @map("email")
+  name        String    @db.VarChar(100) @map("name")
+  designation String    @db.VarChar(60) @map("designation")
+  panNumber   String    @db.VarChar(10) @map("pan_no")
+  mobile      String    @db.VarChar(10) @map("mobile")
+  password    String    @db.VarChar(255) @map("password")
+  companyId  BigInt     @map("company_id")
+  status     String @db.VarChar(10) @map("status")
+  createdOn  DateTime  @default(now()) @map("created_on")
+  updatedOn  DateTime  @updatedAt @map("updated_on")
+  
+  company     Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  userPortalRoles  UserPortalRole[]
+  
+  @@map("users")
+  @@schema("ua")
+}
+
+model NotificationLog {
+  id                 BigInt  @id @default(autoincrement()) @db.BigInt // maps to id int8 PRIMARY KEY
+  attemptCount       Int?    @map("attemp_count") @db.Integer
+  bccEmail           String? @map("bcc_email") @db.VarChar(60)
+  body               String? @db.Text
+  ccEmail            String? @map("cc_email") @db.VarChar(60)
+  contentType        String? @map("content_type") @db.VarChar(100)
+  ipAddress          String? @map("ip_address") @db.VarChar(255)
+  mobile             String? @db.VarChar(255)
+  otp                BigInt? @db.BigInt
+  otpId              String? @map("otp_id") @db.Uuid
+  recipientEmail     String? @map("recipient_email") @db.VarChar(60)
+  deliveryStatus     String? @map("delivery_status") @db.VarChar(10)
+  subject            String? @db.VarChar(250)
+  templateId         BigInt? @map("template_id") @db.BigInt
+  typeOfNotification String? @map("type_of_notification") @db.VarChar(255)
+  veName             String? @map("ve_name") @db.VarChar(100)
+  verifiedOtp        BigInt? @map("verified_otp") @db.BigInt
+  userId             BigInt? @map("user_id") @db.BigInt
+  status             String? @db.VarChar(60)
+
+  createdOn DateTime @default(now()) @map("created_on") @db.Timestamptz(6)
+  updatedOn DateTime @updatedAt @map("updated_on") @db.Timestamptz(6)
+
+  createdBy String? @default("SYSTEM") @map("created_by") @db.VarChar(255)
+  updatedBy String? @default("SYSTEM") @map("updated_by") @db.VarChar(255)
+
+  // Indexes present in the DB
+  @@index([mobile], map: "notification_logs_mobile_idx")
+  @@index([otpId], map: "notification_logs_otp_id_idx")
+  @@map("notification_logs")
+  @@schema("logs")
+}
+
+model NotificationTemplate {
+  id                BigInt   @id @default(autoincrement()) @db.BigInt
+  body              String?  @db.VarChar(255)
+  templateAbbr      String?  @map("template_abbr") @db.VarChar(255)
+  templateId        String?  @map("template_id") @db.VarChar(255)
+  templateName      String?  @map("template_name") @db.VarChar(255)
+  typeOfNotification String? @map("type_of_notification") @db.VarChar(255)
+  ipAddress         String?  @map("ip_address") @db.VarChar(255)
+
+  createdOn DateTime @default(now()) @map("created_on") @db.Timestamptz(6)
+  updatedOn DateTime @updatedAt @map("updated_on") @db.Timestamptz(6)
+
+  createdBy String? @default("SYSTEM") @map("created_by") @db.VarChar(255)
+  updatedBy String? @default("SYSTEM") @map("updated_by") @db.VarChar(255)
+
+  @@map("notification_template")
+  @@schema("master")
+}
+
+model NotificationEmailTemplate {
+  id                BigInt   @id @default(autoincrement()) @db.BigInt
+  subject           String?  @db.VarChar(255)
+  body              String?  @db.VarChar(255)
+  templateAbbr      String?  @map("template_abbr") @db.VarChar(255)
+  templateId        String?  @map("template_id") @db.VarChar(255)
+  templateName      String?  @map("template_name") @db.VarChar(255)
+  typeOfNotification String? @map("type_of_notification") @db.VarChar(255)
+  ipAddress         String?  @map("ip_address") @db.VarChar(255)
+
+  createdOn DateTime @default(now()) @map("created_on") @db.Timestamptz(6)
+  updatedOn DateTime @updatedAt @map("updated_on") @db.Timestamptz(6)
+
+  createdBy String? @default("SYSTEM") @map("created_by") @db.VarChar(255)
+  updatedBy String? @default("SYSTEM") @map("updated_by") @db.VarChar(255)
+
+  @@map("notification_email_template")
+  @@schema("master")
+}
+
+
+
+
+//
+// ---------------------
+//      AUDIT LOG
+// ---------------------
+//
+model AuditLog {
+  id        BigInt   @id @default(autoincrement())
+  entity    String   @map("entity")
+  action    String   @map("action") // CREATE, UPDATE, DELETE
+  entityId  Int      @map("entity_id")
+  data      Json
+  createdOn DateTime @default(now()) @map("created_on")
+
+  @@map("audit_log")
+  @@schema("ua")
+}
+
+//
+// -----------------------------
+//   USER REGISTRATION (Company)
+// -----------------------------
+//
+model UserRegistration {
+  id          BigInt   @id @default(autoincrement())
+  name        String   @map("name") @db.VarChar(100)
+  designation String   @map("designation") @db.VarChar(100)
+  mobile      String   @map("mobile") @db.VarChar(20)
+  email       String   @unique @map("email") @db.VarChar(255)
+  pan         String   @map("pan_no") @db.VarChar(10)
+  password    String   @map("password") @db.VarChar(255)
+  createdOn   DateTime @default(now()) @map("created_on")
+  updatedOn   DateTime @updatedAt @map("updated_on")
+
+  // Relation to Company
+  company   Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  companyId BigInt  @map("company_id")
+
+  documents Document[]
+
+  @@map("user_registration")
+  @@schema("ua")
+}
+
+//
+// ----------------------
+//       COMPANY
+// ----------------------
+//
+model Company {
+  id            BigInt             @id @default(autoincrement())
+  companyGst     String            @db.VarChar(50) @map("company_gst")
+  legalName      String            @db.VarChar(255) @map("legal_name")
+  tradeName      String            @db.VarChar(255) @map("trade_name")
+  businessType   BigInt            @map("business_type_id")
+  companyType    BigInt            @map("company_type_id")
+  state          BigInt            @map("state_id")
+  district       BigInt            @map("district_id")
+  address        String            @db.Text @map("address")
+  companyPan     String            @unique @db.VarChar(10) @map("pan_no")
+  companyCin     String?            @unique @db.VarChar(21) @map("cin_no")
+  createdOn      DateTime          @default(now()) @map("created_on")
+  updatedOn      DateTime          @updatedAt @map("updated_on")
+ 
+
+  // Relation field (plural)
+  userRegistrations UserRegistration[]
+  documents Document[]
+  users  User[]
+
+  @@map("companies")
+  @@schema("ua")
+}
+
+model Document {
+  id           BigInt   @id @default(autoincrement())
+  documentType String   @map("document_type")
+  files        Json
+  createdOn    DateTime @default(now()) @map("created_on")
+  uploadedBy   BigInt?  @map("uploaded_by")
+  companyId    BigInt?  @map("company_id")
+  company      Company? @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  userRegistrationId BigInt?           @map("user_registration_id")
+  userRegistration   UserRegistration? @relation(fields: [userRegistrationId], references: [id], onDelete: Cascade)
+
+  @@map("documents")
+  @@schema("ua")
+}
+
+
+model DocumentDetails {
+  id           BigInt   @id @default(autoincrement())
+  moduleName String   @map("module_name")
+  documentType String   @map("document_type")
+  path        String   @map("path")
+  fileName    String    @map("file_name") @db.VarChar(200)
+  createdOn   DateTime  @default(now()) @map("created_on")
+  createdBy   String?   @map("created_by")
+  updatedOn   DateTime? @map("updated_on")
+  updatedBy  String?   @map("updated_by")
+
+  @@map("document_details")
+  @@schema("document")
+}
+
+model SsoTransactions {
+  id                       BigInt    @id @default(autoincrement())
+  transactionId            String    @map("transaction_id")
+  portalId                 BigInt    @map("portal_id")
+  ceprId                   String    @map("cepr_id")
+  accessToken              String    @map("access_token")
+  state                    String    @map("state")
+  expiresAt                DateTime  @map("expires_at")
+  status                   String    @map("status")
+
+  shortLivedToken          String?   @map("short_live_token")
+  callbackResponse         String?   @map("callback_response")
+  callbackResponseDate     DateTime? @map("callback_response_date")
+  exchangeApiResponse      String?   @map("exchange_api_response")
+  exchangeApiResponseDate  DateTime? @map("exchange_api_response_date")
+
+  createdOn                DateTime  @default(now()) @map("created_on")
+  createdBy                BigInt    @map("created_by")
+  updatedOn                DateTime? @map("updated_on")
+  updatedBy                String?   @map("updated_by")
+
+  @@map("sso_transactions")
+  @@schema("logs")
+}
+
+//
+// ----------------------
+//       PORTALS
+// ----------------------
+//
+model Portal {
+  id                    BigInt   @id @default(autoincrement())
+  portalName            String   @map("portal_name") @db.VarChar(150)
+  portalLinkUrl         String?  @map("portal_link_url") @db.VarChar(1000)
+  redirUrl              String?  @map("redir_url") @db.VarChar(1000)
+  regUrl                String?  @map("reg_url") @db.VarChar(1000)
+  portalTitle           String?  @map("portal_title") @db.VarChar(150)
+  portalSubTitle        String?  @map("portal_sub_title") @db.VarChar(255)
+  portalSubTitleVal     String?  @map("portal_sub_title_val") @db.VarChar(255)
+  portalBg              String?  @map("portal_bg") @db.VarChar(1000)
+  portalBtnText         String?  @map("portal_btn_text") @db.VarChar(150)
+  portalBtnColor        String?  @map("portal_btn_color") @db.VarChar(150)
+  portalBtnSummary      String?  @map("portal_btn_summary") @db.VarChar(150)
+
+  createdOn             DateTime @default(now()) @map("created_on") @db.Timestamptz
+  updatedOn             DateTime @updatedAt @map("updated_on") @db.Timestamptz
+  createdBy             String?  @map("created_by") @db.VarChar(255)
+  updatedBy             String?  @map("updated_by") @db.VarChar(255)
+
+  portalRoles      PortalRole[]
+  userPortalRoles  UserPortalRole[]
+
+  @@map("portals")
+  @@schema("ua")
+}
+
+//
+// ----------------------
+//       PortalRole
+// ----------------------
+//
+model PortalRole {
+  id        BigInt   @id @default(autoincrement())
+  portalId  BigInt   @map("portal_id")
+  roleName  String  @db.VarChar(100) @map("role_name")
+  roleDesc  String? @db.VarChar(200) @map("role_desc")
+
+  createdOn DateTime @default(now()) @map("created_on") @db.Timestamptz(6)
+  updatedOn DateTime @default(now()) @map("updated_on") @db.Timestamptz(6)
+
+  createdBy String? @map("created_by") @db.VarChar(255)
+  updatedBy String? @map("updated_by") @db.VarChar(255)
+
+  // relations (assuming portal table exists)
+  portal           Portal           @relation(fields: [portalId], references: [id])
+  userPortalRoles  UserPortalRole[]
+
+  @@unique([portalId, roleName], name: "portal_roles_un_key")
+  @@map("portal_roles")
+  @@schema("ua")
+}
+
+//
+// ----------------------
+//       UserPortalRole 
+// ----------------------
+//
+
+model UserPortalRole {
+  id        BigInt   @id @default(autoincrement())
+
+  userId    BigInt   @map("user_id")
+  portalId  BigInt   @map("portal_id")
+  roleId    BigInt   @map("role_id")
+
+  refUserId String?  @map("ref_user_id") @db.VarChar(25)
+
+  createdOn DateTime @default(now()) @map("created_on") @db.Timestamptz(6)
+  updatedOn DateTime @default(now()) @map("updated_on") @db.Timestamptz(6)
+
+  createdBy String?  @map("created_by") @db.VarChar(255)
+  updatedBy String?  @map("updated_by") @db.VarChar(255)
+
+  // relations
+  user   User       @relation(fields: [userId], references: [id])
+  portal Portal     @relation(fields: [portalId], references: [id])
+  role   PortalRole @relation(fields: [roleId], references: [id])
+  
+  @@unique([portalId, roleId], name: "user_portal_roles_un_key")
+  @@map("user_portal_roles")
+  @@schema("ua")
+}
+
+model CertificateDetails {
+  id                 BigInt    @id @default(autoincrement())
+  applicationId      BigInt?   @map("application_id")
+  userId             BigInt?   @map("user_id")
+  certificateNo      String?   @map("certificate_no") @db.VarChar(50)
+  applicantSubTypeId BigInt?   @map("applicant_sub_type_id")
+  internalUserId     BigInt?   @map("internal_user_id")
+  certificateDocId   BigInt?   @map("certificate_doc_id") 
+  remarks            String?   @db.Text
+  createdOn          DateTime? @map("created_on") @db.Timestamptz(6)
+  updatedOn          DateTime? @map("updated_on") @db.Timestamptz(6)
+
+  stateId            BigInt?   @map("state_id") 
+  digitalSignStatus  Int?   @map("digital_sign_status") 
+  signedBy           BigInt?   @map("signed_by") 
+  dateOfSign         DateTime? @map("date_of_sign") @db.Timestamptz(6)
+  referenceNo        String?   @map("reference_no") @db.VarChar(100)
+  signedCertificateDocId   BigInt?   @map("signed_certificate_doc_id") 
+  
+  // optional relations (uncomment if you want Prisma relations active)
+  //application  Application?   @relation(fields: [applicationId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "application_workflow_application_fk")
+  //internalUser InternalUsers? @relation(fields: [internalUserId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "application_workflow_internal_users_fk")
+
+  @@map("certificate_details")
+  @@schema("plastic")
+}
