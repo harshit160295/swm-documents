@@ -46,6 +46,11 @@ import { createReadStream, existsSync } from 'fs';
 
 const isAuthEnabled = process.env.DISABLE_AUTH !== 'true';
 const guard = isAuthEnabled ? AuthGuard : NoAuthGuard;
+const configuredFileSizeLimitMb = Number(process.env.FILE_SIZE_LIMIT);
+const fileSizeLimitBytes =
+  Number.isFinite(configuredFileSizeLimitMb) && configuredFileSizeLimitMb > 0
+    ? configuredFileSizeLimitMb * 1024 * 1024
+    : undefined;
 
 @ApiTags('documents')
 @Controller('documents')
@@ -278,7 +283,9 @@ export class DocumentsController {
   })
   @UseInterceptors(
     FileFieldsInterceptor([{ name: 'file', maxCount: 1 }], {
-      limits: { fileSize: Number(process.env.FILE_SIZE_LIMIT) * 1024 * 1024 },
+      ...(fileSizeLimitBytes
+        ? { limits: { fileSize: fileSizeLimitBytes } }
+        : {}),
       fileFilter: (req, file, cb) => {
         if (ALLOWED_MIME_TYPES.includes(file.mimetype)) {
           cb(null, true);
@@ -343,7 +350,15 @@ export class DocumentsController {
       throw new BadRequestException('docType is required');
     }
 
+    if (!body.moduleName || body.moduleName.trim() === '') {
+      throw new BadRequestException('moduleName is required');
+    }
+
     const file = files.file[0];
+    if (!file.buffer || file.buffer.length === 0) {
+      throw new BadRequestException('Uploaded file is empty');
+    }
+
     const bucketName = this.minioService.getBucketName();
     const docType = body.docType.trim();
     const moduleName = body.moduleName.trim();
